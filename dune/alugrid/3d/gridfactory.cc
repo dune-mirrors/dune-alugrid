@@ -1182,7 +1182,7 @@ namespace Dune
 
   template< class ALUGrid >
   alu_inline
-  void ALU3dGridFactory< ALUGrid >
+  bool ALU3dGridFactory< ALUGrid >
     ::searchPeriodicNeighbor ( FaceMap &faceMap,
                                typename FaceMap::iterator& pos,
                                const int defaultId )
@@ -1217,11 +1217,14 @@ namespace Dune
           {
             fit = faceMap.erase( fit );
             pos = faceMap.erase( pos );
-            return;
+            // face was erased, so don't advance iterator
+            return false;
           }
         }
       }
     }
+    // nothing was erased, so advance iterator
+    return true;
   }
 
 
@@ -1293,22 +1296,31 @@ namespace Dune
     //after the recreation of the Ids_, because of correctElementOrientation
     if( !faceTransformations_.empty() )
     {
-      for(auto it = faceMap.begin(); it != faceMap.end(); ++it)
+      for(auto it = faceMap.begin(); it != faceMap.end(); )
       {
         //for dimension == 2 we do not want to search
         // the artificially introduced faces
         if(dimension == 2)
         {
           if(elementType == hexa  && it->second.second > 3)
-              continue;
+          {
+            ++it;
+            continue;
+          }
           if(elementType == tetra && it->second.second > 2)
-              continue;
+          {
+            ++it;
+            continue;
+          }
         }
-        searchPeriodicNeighbor( faceMap, it, defaultId );
+
+        // returns true if iterator should be advanced
+        if( searchPeriodicNeighbor( faceMap, it, defaultId ) )
+          ++it;
       }
     }
 
-    // erase faces that are boundries
+    // erase faces that are boundaries
     for( const auto& key : toBeDeletedFaces )
     {
       faceMap.erase( key );
